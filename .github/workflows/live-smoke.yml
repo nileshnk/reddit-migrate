@@ -1,0 +1,73 @@
+name: Live Smoke Tests (Cookie Auth)
+
+# Cookie-only live tests against dedicated Reddit test accounts.
+# OAuth live coverage is deferred.
+#
+# Required GitHub Secrets:
+#   SOURCE_REDDIT_COOKIE
+#   DEST_REDDIT_COOKIE
+#
+# Note: Reddit cookies expire. Re-paste fresh cookies into secrets when tests fail auth.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm install --registry=https://registry.npmjs.org/
+      - run: npx playwright install chromium
+
+      - name: Check cookie secrets
+        id: creds
+        env:
+          SOURCE_REDDIT_COOKIE: ${{ secrets.SOURCE_REDDIT_COOKIE }}
+          DEST_REDDIT_COOKIE: ${{ secrets.DEST_REDDIT_COOKIE }}
+        run: |
+          if [ -z "$SOURCE_REDDIT_COOKIE" ] || [ -z "$DEST_REDDIT_COOKIE" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "SOURCE_REDDIT_COOKIE / DEST_REDDIT_COOKIE not set — skipping live smoke"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Start application
+        if: steps.creds.outputs.configured == 'true'
+        run: |
+          go run ./cmd/reddit-migrate --addr=127.0.0.1:5005 &
+          sleep 3
+          curl -sf http://127.0.0.1:5005/api/health
+        env:
+          GO_ADDR: 127.0.0.1:5005
+
+      - name: Run cookie integration tests
+        if: steps.creds.outputs.configured == 'true'
+        env:
+          SOURCE_REDDIT_COOKIE: ${{ secrets.SOURCE_REDDIT_COOKIE }}
+          DEST_REDDIT_COOKIE: ${{ secrets.DEST_REDDIT_COOKIE }}
+          LIVE_API_URL: http://127.0.0.1:5005
+        run: go test -tags=integration ./internal/integration/... -v
+
+      - name: Run live Playwright E2E (cookie)
+        if: steps.creds.outputs.configured == 'true'
+        env:
+          SOURCE_REDDIT_COOKIE: ${{ secrets.SOURCE_REDDIT_COOKIE }}
+          DEST_REDDIT_COOKIE: ${{ secrets.DEST_REDDIT_COOKIE }}
+          CI: true
+          E2E_SKIP_SERVER: "1"
+          E2E_BASE_URL: http://127.0.0.1:5005
+        run: npm run e2e:live

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
 
@@ -96,7 +97,7 @@ func GetAuthorizationURL(state string) string {
 	}
 	fmt.Println(params.Encode())
 
-	return fmt.Sprintf("https://www.reddit.com/api/v1/authorize?%s", params.Encode())
+	return fmt.Sprintf("%s?%s", httpclient.Default.WebURL("/api/v1/authorize"), params.Encode())
 }
 
 // ExchangeCodeForToken exchanges an authorization code for an access token
@@ -111,7 +112,7 @@ func ExchangeCodeForToken(code string) (*OAuthToken, error) {
 		"redirect_uri": {redditOAuth.RedirectURI},
 	}
 
-	req, err := http.NewRequest("POST", "https://www.reddit.com/api/v1/access_token", strings.NewReader(data.Encode()))
+	req, err := http.NewRequest("POST", httpclient.Default.WebURL("/api/v1/access_token"), strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("error creating token request: %w", err)
 	}
@@ -122,7 +123,7 @@ func ExchangeCodeForToken(code string) (*OAuthToken, error) {
 
 	config.DebugLogger.Printf("Exchanging authorization code for token")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("error sending token request: %w", err)
 	}
@@ -160,7 +161,7 @@ func RefreshAccessToken(refreshToken string) (*OAuthToken, error) {
 		"refresh_token": {refreshToken},
 	}
 
-	req, err := http.NewRequest("POST", "https://www.reddit.com/api/v1/access_token", strings.NewReader(data.Encode()))
+	req, err := http.NewRequest("POST", httpclient.Default.WebURL("/api/v1/access_token"), strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("error creating refresh request: %w", err)
 	}
@@ -171,7 +172,7 @@ func RefreshAccessToken(refreshToken string) (*OAuthToken, error) {
 
 	config.DebugLogger.Printf("Refreshing access token")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("error sending refresh request: %w", err)
 	}
@@ -201,7 +202,7 @@ func RefreshAccessToken(refreshToken string) (*OAuthToken, error) {
 
 // GetUserInfoWithToken fetches user information using an OAuth token
 func GetUserInfoWithToken(accessToken string) (*types.ProfileResponseType, error) {
-	req, err := http.NewRequest("GET", "https://oauth.reddit.com/api/v1/me", nil)
+	req, err := http.NewRequest("GET", httpclient.Default.OAuthURL("/api/v1/me"), nil)
 	if err != nil {
 		return nil, fmt.Errorf("error creating user info request: %w", err)
 	}
@@ -211,7 +212,7 @@ func GetUserInfoWithToken(accessToken string) (*types.ProfileResponseType, error
 
 	config.DebugLogger.Printf("Fetching user info from Reddit API with token: %s...", accessToken[:10])
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("error sending user info request: %w", err)
 	}
@@ -718,7 +719,7 @@ func DirectAuthenticate(clientID, clientSecret, username, password string) (*OAu
 		"password":   {password},
 	}
 
-	req, err := http.NewRequest("POST", "https://www.reddit.com/api/v1/access_token", strings.NewReader(data.Encode()))
+	req, err := http.NewRequest("POST", httpclient.Default.WebURL("/api/v1/access_token"), strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("error creating direct auth request: %w", err)
 	}
@@ -729,7 +730,7 @@ func DirectAuthenticate(clientID, clientSecret, username, password string) (*OAu
 
 	config.DebugLogger.Printf("Performing direct authentication for user: %s", username)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("error sending direct auth request: %w", err)
 	}

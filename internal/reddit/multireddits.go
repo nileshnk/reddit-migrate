@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
 
@@ -32,7 +33,7 @@ type multiredditAPIResponse struct {
 
 // FetchMultireddits retrieves all multireddits for the authenticated user.
 func FetchMultireddits(token string) ([]types.MultiredditInfo, error) {
-	apiURL := fmt.Sprintf("%s/api/multi/mine", config.RedditOauthURL)
+	apiURL := httpclient.Default.OAuthURL("/api/multi/mine")
 	config.InfoLogger.Printf("Fetching multireddits from %s", apiURL)
 
 	req, err := http.NewRequest(http.MethodGet, apiURL, nil)
@@ -43,8 +44,7 @@ func FetchMultireddits(token string) ([]types.MultiredditInfo, error) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("User-Agent", config.UserAgent)
 
-	client := http.Client{Timeout: config.DefaultAPITimeout}
-	resp, err := client.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("error fetching multireddits: %w", err)
 	}
@@ -102,7 +102,7 @@ func GetMultiredditCount(token string) (int, error) {
 // It uses POST /api/multi/user/{username}/m/{multiname} with a model JSON body.
 func CreateMultireddit(token, username string, multi types.MultiredditInfo) error {
 	multiPath := fmt.Sprintf("/user/%s/m/%s", username, multi.Name)
-	apiURL := fmt.Sprintf("%s/api/multi%s", config.RedditOauthURL, multiPath)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/api/multi%s", multiPath))
 
 	// Build the model JSON
 	type subEntry struct {
@@ -144,8 +144,7 @@ func CreateMultireddit(token, username string, multi types.MultiredditInfo) erro
 	req.Header.Set("User-Agent", config.UserAgent)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	client := http.Client{Timeout: config.DefaultAPITimeout}
-	resp, err := client.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		return fmt.Errorf("error creating multireddit: %w", err)
 	}

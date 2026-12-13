@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/ratelimiter"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 	"github.com/nileshnk/reddit-migrate/internal/worker"
@@ -23,6 +24,7 @@ func init() {
 	config.ErrorLogger = log.New(os.Stderr, "ERROR: ", log.Ldate|log.Ltime|log.Lmicroseconds)
 	config.DebugLogger = log.New(os.Stdout, "DEBUG: ", log.Ldate|log.Ltime|log.Lmicroseconds)
 	config.LoadConfig() // This should be called from main, and config values accessed here.
+	httpclient.Configure(config.RedditOauthURL, config.RedditBaseURL)
 }
 
 // ManageSavedPosts coordinates the saving or unsaving of posts concurrently using worker goroutines.
@@ -134,7 +136,7 @@ func FetchSavedPostsFullNames(token, username string) ([]string, error) {
 
 	config.InfoLogger.Printf("Fetching saved posts for user %s.", username)
 	// The endpoint is /user/{username}/saved.json
-	apiURL := fmt.Sprintf("https://oauth.reddit.com/user/%s/saved.json", username)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/user/%s/saved.json", username))
 
 	nameList, err := fetchAllNames(apiURL, token, false) // false indicates not specifically for subreddits (affects u_ filtering)
 	if err != nil {
@@ -153,8 +155,7 @@ func FetchSavedPostsFullNames(token, username string) ([]string, error) {
 func TestRedditAPI(token string, targetName string) bool {
 	config.DebugLogger.Printf("TestRedditAPI: Testing API with dummy target: %s", targetName) // targetName currently unused
 
-	redditAPIURL := fmt.Sprintf("%s/api/v1/me", config.RedditOauthURL)
-	httpClient := http.Client{Timeout: config.TestAPITimeout}
+	redditAPIURL := httpclient.Default.OAuthURL("/api/v1/me")
 	req, err := http.NewRequest("GET", redditAPIURL, nil)
 	if err != nil {
 		config.ErrorLogger.Printf("TestRedditAPI: Failed to create request: %v", err)
@@ -164,7 +165,7 @@ func TestRedditAPI(token string, targetName string) bool {
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("User-Agent", config.UserAgent)
 
-	resp, err := httpClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		config.ErrorLogger.Printf("TestRedditAPI: Request failed: %v", err)
 		return false
@@ -191,7 +192,7 @@ func FetchSavedPostsWithDetails(token, username string) ([]types.SavedPostInfo, 
 	}
 
 	config.InfoLogger.Printf("Fetching detailed saved posts for user %s.", username)
-	apiURL := fmt.Sprintf("https://oauth.reddit.com/user/%s/saved.json", username)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/user/%s/saved.json", username))
 
 	var allPosts []types.SavedPostInfo
 	lastFullName := ""
@@ -210,7 +211,7 @@ func FetchSavedPostsWithDetails(token, username string) ([]types.SavedPostInfo, 
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching saved posts from %s: %w", paginatedURL, err)
 		}
@@ -283,7 +284,7 @@ func parseDetailedPostData(postData types.DetailedPostData) types.SavedPostInfo 
 		Subreddit:   postData.Data.Subreddit,
 		Author:      postData.Data.Author,
 		URL:         postData.Data.URL,
-		Permalink:   "https://reddit.com" + postData.Data.Permalink,
+		Permalink:   httpclient.Default.WebURL(postData.Data.Permalink),
 		Created:     int64(postData.Data.CreatedUTC),
 		Score:       postData.Data.Score,
 		NumComments: postData.Data.NumComments,
@@ -408,7 +409,7 @@ func GetSavedPostsCount(token, username string) (int, error) {
 	}
 
 	config.DebugLogger.Printf("Getting saved posts count for user %s.", username)
-	apiURL := fmt.Sprintf("https://oauth.reddit.com/user/%s/saved.json", username)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/user/%s/saved.json", username))
 
 	count := 0
 	lastFullName := ""
@@ -426,7 +427,7 @@ func GetSavedPostsCount(token, username string) (int, error) {
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return 0, fmt.Errorf("error fetching saved posts count: %w", err)
 		}

@@ -22,6 +22,9 @@ jobs:
         with:
           go-version: "1.21" # Specify your Go version
 
+      - name: Run tests
+        run: go test ./...
+
       - name: Get Project Name
         id: project_name
         run: |
