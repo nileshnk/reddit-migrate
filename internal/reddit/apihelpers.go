@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
 
@@ -33,7 +34,7 @@ func fetchAllNames(baseAPIURL, token string, isSubredditContext bool) (types.Red
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return result, fmt.Errorf("error fetching data from %s: %w", paginatedURL, err)
 		}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/ratelimiter"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
@@ -32,7 +33,7 @@ func PostWorker(
 	rateLimitControl chan<- bool,
 	workerID int,
 ) {
-	redditOauthURL := config.RedditOauthURL
+	redditOauthURL := httpclient.Default.OAuthBase
 	apiEndpoint := ""
 	switch actionType {
 	case types.SaveAction:
@@ -76,7 +77,6 @@ func processSinglePost(ctx context.Context, token, postID, apiURL string, action
 	config.DebugLogger.Printf("Worker %d: Action %s on post %s using URL %s", workerID, actionType, postID, apiURL)
 
 	userAgent := config.UserAgent
-	httpClient := http.Client{Timeout: config.DefaultAPITimeout}
 
 	payload := []byte(fmt.Sprintf("id=%s", postID))
 	req, err := http.NewRequestWithContext(ctx, "POST", apiURL, bytes.NewBuffer(payload))
@@ -89,7 +89,7 @@ func processSinglePost(ctx context.Context, token, postID, apiURL string, action
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	resp, err := httpClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		config.ErrorLogger.Printf("Worker %d: Failed to %s post %s: %v", workerID, actionType, postID, err)
 		return Result{PostID: postID, Success: false, Error: err}

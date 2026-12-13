@@ -6,3 +6,11 @@ builds/
 .vscode/
 __debug_bin*
 reddit-migrate
+node_modules/
+/e2e-server
+coverage.out
+.env.test
+playwright-report/
+test-results/
+bin/
+package-lock.json

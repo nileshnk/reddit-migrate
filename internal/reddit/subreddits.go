@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
 
@@ -55,7 +56,7 @@ func manageSubredditChunk(token string, subredditDisplayNamesChunk []string, act
 	requestBodyStr := fmt.Sprintf("sr_name=%s&action=%s&api_type=json", subredditNames, action)
 	requestBodyBytes := []byte(requestBodyStr)
 
-	req, err := http.NewRequest(http.MethodPost, "https://oauth.reddit.com/api/subscribe", bytes.NewBuffer(requestBodyBytes))
+	req, err := http.NewRequest(http.MethodPost, httpclient.Default.OAuthURL("/api/subscribe"), bytes.NewBuffer(requestBodyBytes))
 	if err != nil {
 		config.ErrorLogger.Printf("Error creating request for %s subreddits: %v. Subreddits: %v", action, err, subredditDisplayNamesChunk)
 		return types.ManageSubredditResponseType{
@@ -73,7 +74,7 @@ func manageSubredditChunk(token string, subredditDisplayNamesChunk []string, act
 	}
 
 	config.DebugLogger.Printf("Sending %s request for subreddits: %s", action, subredditNames)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		config.ErrorLogger.Printf("Error sending %s request for subreddits: %v. Subreddits: %v", action, err, subredditDisplayNamesChunk)
 		return types.ManageSubredditResponseType{
@@ -147,7 +148,7 @@ func ManageFollowedUsers(token string, userDisplayNames []string, action types.S
 		// The endpoint is /api/v1/me/friends/{username}
 		// For following, it's PUT with JSON body {"name": "username"}
 		// For unfollowing, it's DELETE.
-		apiURL := fmt.Sprintf("https://oauth.reddit.com/api/v1/me/friends/%s", cleanUsername)
+		apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/api/v1/me/friends/%s", cleanUsername))
 		var requestBodyBytes []byte
 		var err error
 
@@ -177,7 +178,7 @@ func ManageFollowedUsers(token string, userDisplayNames []string, action types.S
 		}
 
 		config.DebugLogger.Printf("Sending %s request for user: %s (URL: %s)", action, cleanUsername, apiURL)
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			config.ErrorLogger.Printf("Error sending %s request for user %s: %v", action, cleanUsername, err)
 			failedUsernames = append(failedUsernames, username)
@@ -235,7 +236,7 @@ func FetchSubredditFullNames(token string) (types.RedditNameType, error) {
 	config.InfoLogger.Println("Fetching subscribed subreddits and followed users.")
 	// The endpoint is /subreddits/mine.json (variant like /subreddits/mine/subscriber.json also exists)
 	// For this use case, /subreddits/mine.json usually lists subscribed "true" subreddits and followed users.
-	apiURL := "https://oauth.reddit.com/subreddits/mine.json"
+	apiURL := httpclient.Default.OAuthURL("/subreddits/mine.json")
 	nameList, err := fetchAllNames(apiURL, token, true) // true indicates it's for subreddits (enables u_ filtering)
 	if err != nil {
 		return types.RedditNameType{}, fmt.Errorf("error fetching subscribed subreddits: %w", err)
@@ -249,7 +250,7 @@ func FetchSubredditFullNames(token string) (types.RedditNameType, error) {
 // including subscriber counts, descriptions, icons, and metadata needed for the selection UI
 func FetchSubredditsWithDetails(token string) ([]types.SubredditInfo, error) {
 	config.InfoLogger.Println("Fetching detailed subscribed subreddits information.")
-	apiURL := "https://oauth.reddit.com/subreddits/mine.json"
+	apiURL := httpclient.Default.OAuthURL("/subreddits/mine.json")
 
 	var allSubreddits []types.SubredditInfo
 	lastFullName := ""
@@ -268,7 +269,7 @@ func FetchSubredditsWithDetails(token string) ([]types.SubredditInfo, error) {
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching subreddits from %s: %w", paginatedURL, err)
 		}
@@ -375,7 +376,7 @@ func unescapeHTMLEntities(url string) string {
 // GetSubredditCount returns the total count of subscribed subreddits (excluding followed users)
 func GetSubredditCount(token string) (int, error) {
 	config.DebugLogger.Println("Getting subscribed subreddits count.")
-	apiURL := "https://oauth.reddit.com/subreddits/mine.json"
+	apiURL := httpclient.Default.OAuthURL("/subreddits/mine.json")
 
 	count := 0
 	lastFullName := ""
@@ -393,7 +394,7 @@ func GetSubredditCount(token string) (int, error) {
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return 0, fmt.Errorf("error fetching subreddit count: %w", err)
 		}

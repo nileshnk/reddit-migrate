@@ -53,8 +53,10 @@ func main() {
 	urlAddr := constructURL(addr)
 	config.InfoLogger.Printf("Application is attempting to run on %s", urlAddr)
 
-	// Attempt to open the URL in the default browser.
-	if err := openInBrowser(urlAddr); err != nil {
+	// Attempt to open the URL in the default browser unless disabled (e.g. automated tests).
+	if os.Getenv("NO_OPEN_BROWSER") != "" {
+		config.InfoLogger.Printf("Application is running on %s (browser auto-open disabled)", urlAddr)
+	} else if err := openInBrowser(urlAddr); err != nil {
 		config.ErrorLogger.Printf("Failed to open URL in browser: %v. Please open it manually.", err)
 	} else {
 		config.InfoLogger.Printf("Application is running on %s 🚀", urlAddr)

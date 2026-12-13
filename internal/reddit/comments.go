@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
 
@@ -19,7 +20,7 @@ func FetchSavedCommentFullNames(token, username string) ([]string, error) {
 	}
 
 	config.InfoLogger.Printf("Fetching saved comment full names for user %s.", username)
-	apiURL := fmt.Sprintf("https://oauth.reddit.com/user/%s/saved.json", username)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/user/%s/saved.json", username))
 
 	var allNames []string
 	lastFullName := ""
@@ -37,7 +38,7 @@ func FetchSavedCommentFullNames(token, username string) ([]string, error) {
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching saved comments: %w", err)
 		}
@@ -88,7 +89,7 @@ func FetchSavedCommentsWithDetails(token, username string) ([]types.SavedComment
 	}
 
 	config.InfoLogger.Printf("Fetching detailed saved comments for user %s.", username)
-	apiURL := fmt.Sprintf("https://oauth.reddit.com/user/%s/saved.json", username)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/user/%s/saved.json", username))
 
 	var allComments []types.SavedCommentInfo
 	lastFullName := ""
@@ -107,7 +108,7 @@ func FetchSavedCommentsWithDetails(token, username string) ([]types.SavedComment
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching saved comments from %s: %w", paginatedURL, err)
 		}
@@ -173,7 +174,7 @@ func GetSavedCommentsCount(token, username string) (int, error) {
 	}
 
 	config.DebugLogger.Printf("Getting saved comments count for user %s.", username)
-	apiURL := fmt.Sprintf("https://oauth.reddit.com/user/%s/saved.json", username)
+	apiURL := httpclient.Default.OAuthURL(fmt.Sprintf("/user/%s/saved.json", username))
 
 	count := 0
 	lastFullName := ""
@@ -191,7 +192,7 @@ func GetSavedCommentsCount(token, username string) (int, error) {
 			"User-Agent":    {config.UserAgent},
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpclient.Default.Do(req)
 		if err != nil {
 			return 0, fmt.Errorf("error fetching saved comments count: %w", err)
 		}
@@ -252,7 +253,7 @@ func parseDetailedCommentData(commentData types.DetailedCommentData) types.Saved
 
 	permalink := commentData.Data.Permalink
 	if permalink != "" && !strings.HasPrefix(permalink, "http") {
-		permalink = "https://reddit.com" + permalink
+		permalink = httpclient.Default.WebURL(permalink)
 	}
 
 	return types.SavedCommentInfo{

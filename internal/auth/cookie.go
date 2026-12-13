@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nileshnk/reddit-migrate/internal/config"
+	"github.com/nileshnk/reddit-migrate/internal/httpclient"
 	"github.com/nileshnk/reddit-migrate/internal/types"
 )
 
@@ -62,7 +63,7 @@ func VerifyCookieAndGetResponse(cookieStr string) types.TokenResponseType {
 	var finalResponse types.TokenResponseType
 
 	// Make request to Reddit's /api/me.json
-	req, err := http.NewRequest(http.MethodGet, "https://www.reddit.com/api/me.json", nil)
+	req, err := http.NewRequest(http.MethodGet, httpclient.Default.WebURL("/api/me.json"), nil)
 	if err != nil {
 		config.ErrorLogger.Printf("Error creating request for /api/me.json: %v", err)
 		finalResponse.Success = false
@@ -76,7 +77,7 @@ func VerifyCookieAndGetResponse(cookieStr string) types.TokenResponseType {
 	}
 
 	config.DebugLogger.Printf("Sending request to /api/me.json to verify cookie (ends ...%s)", SafeSuffix(cookieStr, 6))
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpclient.Default.Do(req)
 	if err != nil {
 		config.ErrorLogger.Printf("Error sending request to /api/me.json: %v", err)
 		finalResponse.Success = false
